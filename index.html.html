@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IronLog — Athletic Workout & Strength Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono for metrics -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar & Base Athletic Styling */
+        body {
+            background-color: #090d16;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Subtle glow effects */
+        .emerald-glow {
+            box-shadow: 0 0 25px -5px rgba(16, 185, 129, 0.25);
+        }
+        
+        .card-surface {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.9) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(12px);
+        }
+
+        .card-surface:hover {
+            border-color: rgba(16, 185, 129, 0.35);
+        }
+
+        /* Hide default number input spinners */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* Date picker dark mode icon fix */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            opacity: 0.7;
+            cursor: pointer;
+        }
+
+        /* Smooth View Transitions */
+        .fade-in {
+            animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">
+            <!-- Brand Logo -->
+            <button onclick="navigateTo('groups')" class="flex items-center gap-2.5 group focus:outline-none">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-slate-950 shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
+                    <i data-lucide="dumbbell" class="w-5 h-5 stroke-[2.5]"></i>
+                </div>
+                <div class="text-left">
+                    <span class="font-extrabold text-lg tracking-tight text-white">IRON<span class="text-emerald-400">LOG</span></span>
+                </div>
+            </button>
+
+            <!-- Right Actions: Unit Toggle & Backup -->
+            <div class="flex items-center gap-2">
+                <!-- Global Unit Pill -->
+                <button id="unitToggleBtn" onclick="toggleWeightUnit()" title="Switch Weight Unit" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs font-mono font-bold text-slate-300 flex items-center gap-1.5 transition-colors">
+                    <span id="unitLabel">KG</span>
+                    <i data-lucide="arrow-left-right" class="w-3 h-3 text-emerald-400"></i>
+                </button>
+
+                <!-- Data Backup / Settings Button -->
+                <button onclick="openBackupModal()" title="Backup & Restore Data" class="p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white transition-colors">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Dynamic Breadcrumb Navigation -->
+        <div id="breadcrumbBar" class="bg-slate-900/50 border-t border-slate-800/60">
+            <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center gap-1.5 text-xs sm:text-sm overflow-x-auto whitespace-nowrap">
+                <button onclick="navigateTo('groups')" class="text-slate-400 hover:text-emerald-400 font-medium flex items-center gap-1 transition-colors">
+                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                    <span>Muscle Groups</span>
+                </button>
+                <span id="crumbGroupSep" class="text-slate-600 hidden">/</span>
+                <button id="crumbGroupBtn" onclick="navigateTo('exercises', state.selectedGroupId)" class="text-slate-400 hover:text-emerald-400 font-medium hidden transition-colors"></button>
+                <span id="crumbExSep" class="text-slate-600 hidden">/</span>
+                <span id="crumbExText" class="text-emerald-400 font-semibold hidden"></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-6 pb-24">
+        
+        <!-- VIEW 1: MUSCLE GROUPS -->
+        <section id="view-groups" class="fade-in space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Muscle Groups</h1>
+                    <p class="text-slate-400 text-sm mt-0.5">Select a target muscle group to track exercises & PRs.</p>
+                </div>
+                <button onclick="openCreateGroupModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all">
+                    <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                    <span>Add Group</span>
+                </button>
+            </div>
+
+            <!-- Groups Grid -->
+            <div id="groupsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </section>
+
+        <!-- VIEW 2: EXERCISES WITHIN A GROUP -->
+        <section id="view-exercises" class="hidden fade-in space-y-6">
+            <div class="flex items-start justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <button onclick="navigateTo('groups')" class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-colors" aria-label="Back to groups">
+                        <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="groupBadgeIcon" class="text-xl"></span>
+                            <h1 id="currentGroupTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Chest</h1>
+                        </div>
+                        <p id="currentGroupSubtitle" class="text-slate-400 text-sm mt-0.5">0 exercises tracked</p>
+                    </div>
+                </div>
+                <button onclick="openCreateExerciseModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all shrink-0">
+                    <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                    <span>Add Exercise</span>
+                </button>
+            </div>
+
+            <!-- Exercises List -->
+            <div id="exercisesList" class="space-y-3">
+                <!-- Populated dynamically via JS -->
+            </div>
+        </section>
+
+        <!-- VIEW 3: EXERCISE DETAIL, LOGGING & PROGRESS -->
+        <section id="view-logs" class="hidden fade-in space-y-6">
+            <!-- Header -->
+            <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <button onclick="navigateTo('exercises', state.selectedGroupId)" class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white transition-colors" aria-label="Back to exercises">
+                        <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <span id="exerciseGroupTag" class="text-xs font-bold uppercase tracking-wider text-emerald-400">CHEST</span>
+                        <h1 id="currentExerciseTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Bench Press</h1>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats & PR Highlights -->
+            <div class="grid grid-cols-3 gap-3">
+                <div class="card-surface rounded-2xl p-3.5 sm:p-4">
+                    <div class="flex items-center gap-1.5 text-slate-400 text-xs font-medium mb-1">
+                        <i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Max PR</span>
+                    </div>
+                    <div class="font-mono text-lg sm:text-2xl font-bold text-white">
+                        <span id="statMaxWeight">0</span> <span class="text-xs font-normal text-slate-400 unit-text">kg</span>
+                    </div>
+                </div>
+
+                <div class="card-surface rounded-2xl p-3.5 sm:p-4">
+                    <div class="flex items-center gap-1.5 text-slate-400 text-xs font-medium mb-1">
+                        <i data-lucide="bar-chart-2" class="w-3.5 h-3.5 text-indigo-400"></i>
+                        <span>Total Volume</span>
+                    </div>
+                    <div class="font-mono text-lg sm:text-2xl font-bold text-white">
+                        <span id="statTotalVolume">0</span> <span class="text-xs font-normal text-slate-400 unit-text">kg</span>
+                    </div>
+                </div>
+
+                <div class="card-surface rounded-2xl p-3.5 sm:p-4">
+                    <div class="flex items-center gap-1.5 text-slate-400 text-xs font-medium mb-1">
+                        <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        <span>Sessions</span>
+                    </div>
+                    <div class="font-mono text-lg sm:text-2xl font-bold text-white" id="statTotalSessions">0</div>
+                </div>
+            </div>
+
+            <!-- Progress Chart Card -->
+            <div id="chartContainer" class="card-surface rounded-2xl p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
+                            <span>Strength Progression</span>
+                        </h2>
+                        <p class="text-xs text-slate-400">Top working weight over logged sessions</p>
+                    </div>
+                    <span id="chartTrendBadge" class="hidden px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"></span>
+                </div>
+                <div id="progressChartWrapper" class="w-full h-44 relative flex items-center justify-center">
+                    <!-- SVG Chart injected here -->
+                </div>
+            </div>
+
+            <!-- Log New Set / Workout Form -->
+            <div class="card-surface rounded-2xl p-4 sm:p-5 border-emerald-500/20">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 id="logFormTitle" class="text-base font-bold text-white flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i>
+                        <span>Log Workout Entry</span>
+                    </h2>
+                    <button id="cancelEditLogBtn" onclick="resetLogForm()" class="hidden text-xs text-slate-400 hover:text-white underline">Cancel Edit</button>
+                </div>
+
+                <form id="workoutLogForm" onsubmit="handleLogSubmit(event)" class="space-y-4">
+                    <input type="hidden" id="editingLogId" value="">
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <!-- Date Input -->
+                        <div>
+                            <label for="logDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Date</label>
+                            <input type="date" id="logDate" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-sm text-white outline-none transition-all">
+                        </div>
+
+                        <!-- Weight Input + Unit Toggle -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="logWeight" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Weight</label>
+                                <button type="button" onclick="toggleWeightUnit()" class="text-xs font-mono font-bold text-emerald-400 hover:text-emerald-300">
+                                    Unit: <span class="unit-text uppercase">KG</span> ⇄
+                                </button>
+                            </div>
+                            <div class="relative flex items-center">
+                                <input type="number" id="logWeight" step="0.5" min="0" placeholder="0" required class="w-full px-3.5 py-2.5 pr-12 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 font-mono text-base font-bold text-white outline-none transition-all">
+                                <span class="absolute right-3.5 text-xs font-mono font-bold text-slate-500 uppercase unit-text">KG</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sets & Reps Steppers -->
+                    <div class="grid grid-cols-2 gap-3.5">
+                        <!-- Sets -->
+                        <div>
+                            <label for="logSets" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Sets</label>
+                            <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl overflow-hidden focus-within:border-emerald-500">
+                                <button type="button" onclick="stepInput('logSets', -1)" class="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-900 active:bg-slate-800 transition-colors">
+                                    <i data-lucide="minus" class="w-4 h-4"></i>
+                                </button>
+                                <input type="number" id="logSets" min="1" max="99" value="3" required class="w-full text-center bg-transparent font-mono text-base font-bold text-white outline-none">
+                                <button type="button" onclick="stepInput('logSets', 1)" class="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-900 active:bg-slate-800 transition-colors">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Reps -->
+                        <div>
+                            <label for="logReps" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Reps</label>
+                            <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl overflow-hidden focus-within:border-emerald-500">
+                                <button type="button" onclick="stepInput('logReps', -1)" class="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-900 active:bg-slate-800 transition-colors">
+                                    <i data-lucide="minus" class="w-4 h-4"></i>
+                                </button>
+                                <input type="number" id="logReps" min="1" max="999" value="10" required class="w-full text-center bg-transparent font-mono text-base font-bold text-white outline-none">
+                                <button type="button" onclick="stepInput('logReps', 1)" class="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-900 active:bg-slate-800 transition-colors">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Optional Notes -->
+                    <div>
+                        <label for="logNotes" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Notes <span class="text-slate-600 font-normal lowercase">(optional)</span></label>
+                        <input type="text" id="logNotes" placeholder="e.g. Felt strong, 2s pause at bottom, RPE 8..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-sm text-white placeholder-slate-600 outline-none transition-all">
+                    </div>
+
+                    <button type="submit" id="submitLogBtn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 stroke-[2.5]"></i>
+                        <span id="submitLogBtnText">Save Workout Entry</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Chronological History List -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i data-lucide="history" class="w-4 h-4 text-indigo-400"></i>
+                        <span>Workout History</span>
+                    </h2>
+                    <span id="historyCountLabel" class="text-xs text-slate-400 font-mono">0 entries</span>
+                </div>
+
+                <div id="logsHistoryList" class="space-y-2.5">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Modal: Create Muscle Group -->
+    <div id="createGroupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-md card-surface bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-800 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-white">New Muscle Group</h3>
+                <button onclick="closeModal('createGroupModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleCreateGroup(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Group Name</label>
+                    <input type="text" id="newGroupName" placeholder="e.g. Back, Legs, Core..." required maxlength="30" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 text-sm text-white outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Choose Icon</label>
+                    <div id="emojiPicker" class="grid grid-cols-6 gap-2">
+                        <!-- Icon options populated via JS -->
+                    </div>
+                    <input type="hidden" id="selectedGroupEmoji" value="💪">
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('createGroupModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm transition-colors">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors">Create Group</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Create Exercise -->
+    <div id="createExerciseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-md card-surface bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-800 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-white">Add Exercise</h3>
+                <button onclick="closeModal('createExerciseModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleCreateExercise(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Exercise Name</label>
+                    <input type="text" id="newExerciseName" placeholder="e.g. Incline Dumbbell Press" required maxlength="50" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500 text-sm text-white outline-none">
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('createExerciseModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm transition-colors">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors">Add Exercise</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Custom Confirmation Dialog (Replaces native confirm) -->
+    <div id="confirmDeleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-sm card-surface bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-800 fade-in">
+            <div class="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 mb-4">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirmTitle" class="text-lg font-extrabold text-white">Delete Item?</h3>
+            <p id="confirmMessage" class="text-sm text-slate-400 mt-1.5">This action cannot be undone.</p>
+            <div class="flex gap-2.5 mt-6">
+                <button onclick="closeModal('confirmDeleteModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm transition-colors">Cancel</button>
+                <button id="confirmExecuteBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition-colors">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Backup & Restore JSON -->
+    <div id="backupModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-md card-surface bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-800 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-white flex items-center gap-2">
+                    <i data-lucide="database" class="w-5 h-5 text-emerald-400"></i>
+                    <span>Data Management</span>
+                </h3>
+                <button onclick="closeModal('backupModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-400 mb-5">Your workouts are automatically saved to your device's browser storage. Export a JSON backup anytime or restore from a file.</p>
+            
+            <div class="space-y-3">
+                <button onclick="exportDataJSON()" class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
+                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Export Backup (.json)</span>
+                </button>
+
+                <label class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-750 border border-slate-700 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                    <i data-lucide="upload" class="w-4 h-4 text-indigo-400"></i>
+                    <span>Import Backup (.json)</span>
+                    <input type="file" id="importFileInput" accept=".json" onchange="importDataJSON(event)" class="hidden">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+        <div class="px-4 py-2.5 rounded-full bg-slate-800 border border-emerald-500/40 text-white text-xs font-semibold shadow-xl flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toastMessage">Saved!</span>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & DEFAULT DATA INITIALIZATION
+        // ==========================================
+        const STORAGE_KEY = 'ironlog_workout_tracker_v1';
+        const EMOJI_OPTIONS = ['💪', '🏋️', '🔥', '⚡', '🦾', '🦵', '🫀', '🎯', '🛡️', '🚀', '🏆', '💥'];
+
+        // Helper for relative dates in default seed data
+        function getDaysAgoISO(daysAgo) {
+            const d = new Date();
+            d.setDate(d.getDate() - daysAgo);
+            return d.toISOString().split('T')[0];
+        }
+
+        const DEFAULT_DATA = {
+            unit: 'kg',
+            groups: [
+                { id: 'grp_chest', name: 'Chest', icon: '🏋️' },
+                { id: 'grp_arms', name: 'Arms', icon: '💪' },
+                { id: 'grp_shoulders', name: 'Shoulders', icon: '⚡' }
+            ],
+            exercises: [
+                { id: 'ex_bench', groupId: 'grp_chest', name: 'Bench Press' },
+                { id: 'ex_chestpress', groupId: 'grp_chest', name: 'Chest Press' },
+                { id: 'ex_curls', groupId: 'grp_arms', name: 'Barbell Bicep Curls' },
+                { id: 'ex_ohp', groupId: 'grp_shoulders', name: 'Overhead Shoulder Press' }
+            ],
+            logs: [
+                { id: 'log_1', exerciseId: 'ex_bench', date: getDaysAgoISO(14), weight: 75, sets: 4, reps: 8, notes: 'Warmup felt great' },
+                { id: 'log_2', exerciseId: 'ex_bench', date: getDaysAgoISO(7), weight: 80, sets: 4, reps: 8, notes: 'Smooth lockout' },
+                { id: 'log_3', exerciseId: 'ex_bench', date: getDaysAgoISO(1), weight: 82.5, sets: 3, reps: 6, notes: 'New working weight PR!' },
+                { id: 'log_4', exerciseId: 'ex_chestpress', date: getDaysAgoISO(3), weight: 60, sets: 3, reps: 12, notes: 'Controlled eccentric' }
+            ]
+        };
+
+        let appData = loadData();
+        let state = {
+            currentView: 'groups', // 'groups' | 'exercises' | 'logs'
+            selectedGroupId: null,
+            selectedExerciseId: null
+        };
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_DATA));
+                    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+                }
+                return JSON.parse(raw);
+            } catch (e) {
+                console.error("Failed to load local storage:", e);
+                return JSON.parse(JSON.stringify(DEFAULT_DATA));
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                showToast("Warning: Could not save to local storage");
+            }
+        }
+
+        function generateId(prefix) {
+            return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        }
+
+        // ==========================================
+        // 2. NAVIGATION & BREADCRUMBS
+        // ==========================================
+        function navigateTo(view, id = null) {
+            state.currentView = view;
+
+            if (view === 'groups') {
+                state.selectedGroupId = null;
+                state.selectedExerciseId = null;
+                renderGroupsView();
+            } else if (view === 'exercises') {
+                state.selectedGroupId = id;
+                state.selectedExerciseId = null;
+                renderExercisesView();
+            } else if (view === 'logs') {
+                state.selectedExerciseId = id;
+                resetLogForm();
+                renderLogsView();
+            }
+
+            // Toggle visibility
+            document.getElementById('view-groups').classList.toggle('hidden', view !== 'groups');
+            document.getElementById('view-exercises').classList.toggle('hidden', view !== 'exercises');
+            document.getElementById('view-logs').classList.toggle('hidden', view !== 'logs');
+
+            updateBreadcrumbs();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            lucide.createIcons();
+        }
+
+        function updateBreadcrumbs() {
+            const crumbGroupSep = document.getElementById('crumbGroupSep');
+            const crumbGroupBtn = document.getElementById('crumbGroupBtn');
+            const crumbExSep = document.getElementById('crumbExSep');
+            const crumbExText = document.getElementById('crumbExText');
+
+            if (state.currentView === 'groups') {
+                crumbGroupSep.classList.add('hidden');
+                crumbGroupBtn.classList.add('hidden');
+                crumbExSep.classList.add('hidden');
+                crumbExText.classList.add('hidden');
+            } else if (state.currentView === 'exercises') {
+                const group = appData.groups.find(g => g.id === state.selectedGroupId);
+                crumbGroupSep.classList.remove('hidden');
+                crumbGroupBtn.classList.remove('hidden');
+                crumbGroupBtn.textContent = group ? group.name : 'Group';
+                crumbGroupBtn.classList.add('text-emerald-400', 'font-semibold');
+                crumbGroupBtn.classList.remove('text-slate-400');
+
+                crumbExSep.classList.add('hidden');
+                crumbExText.classList.add('hidden');
+            } else if (state.currentView === 'logs') {
+                const group = appData.groups.find(g => g.id === state.selectedGroupId);
+                const ex = appData.exercises.find(e => e.id === state.selectedExerciseId);
+
+                crumbGroupSep.classList.remove('hidden');
+                crumbGroupBtn.classList.remove('hidden');
+                crumbGroupBtn.textContent = group ? group.name : 'Group';
+                crumbGroupBtn.classList.remove('text-emerald-400', 'font-semibold');
+                crumbGroupBtn.classList.add('text-slate-400');
+
+                crumbExSep.classList.remove('hidden');
+                crumbExText.classList.remove('hidden');
+                crumbExText.textContent = ex ? ex.name : 'Exercise';
+            }
+        }
+
+        // ==========================================
+        // 3. UNIT CONVERSION & DISPLAY HELPERS
+        // ==========================================
+        function toggleWeightUnit() {
+            appData.unit = appData.unit === 'kg' ? 'lbs' : 'kg';
+            saveData();
+            updateUnitLabels();
+            
+            // Re-render active view to reflect unit labels cleanly
+            if (state.currentView === 'groups') renderGroupsView();
+            if (state.currentView === 'exercises') renderExercisesView();
+            if (state.currentView === 'logs') renderLogsView();
+            
+            showToast(`Switched unit to ${appData.unit.toUpperCase()}`);
+        }
+
+        function updateUnitLabels() {
+            document.getElementById('unitLabel').textContent = appData.unit.toUpperCase();
+            document.querySelectorAll('.unit-text').forEach(el => {
+                el.textContent = appData.unit;
+            });
+        }
+
+        function formatDateReadable(isoDate) {
+            if (!isoDate) return '';
+            const [year, month, day] = isoDate.split('-').map(Number);
+            const dateObj = new Date(year, month - 1, day);
+            return dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+
+        // ==========================================
+        // 4. VIEW 1: MUSCLE GROUPS RENDER & CRUD
+        // ==========================================
+        function renderGroupsView() {
+            const grid = document.getElementById('groupsGrid');
+            grid.innerHTML = '';
+
+            if (appData.groups.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full card-surface rounded-2xl p-8 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-800/80 flex items-center justify-center mx-auto mb-3 text-slate-400">
+                            <i data-lucide="folder-plus" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-white">No Muscle Groups Yet</h3>
+                        <p class="text-sm text-slate-400 mt-1 mb-4">Create your first group like Chest, Back, or Legs to start logging.</p>
+                        <button onclick="openCreateGroupModal()" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm">+ Add Group</button>
+                    </div>
+                `;
+                return;
+            }
+
+            appData.groups.forEach(group => {
+                const groupExercises = appData.exercises.filter(e => e.groupId === group.id);
+                const exIds = new Set(groupExercises.map(e => e.id));
+                const totalLogs = appData.logs.filter(l => exIds.has(l.exerciseId)).length;
+
+                const card = document.createElement('div');
+                card.className = 'card-surface rounded-2xl p-4 sm:p-5 flex items-center justify-between cursor-pointer group transition-all hover:-translate-y-0.5';
+                card.onclick = () => navigateTo('exercises', group.id);
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-800/90 border border-slate-700/70 flex items-center justify-center text-2xl group-hover:scale-105 group-hover:border-emerald-500/40 transition-all">
+                            ${group.icon || '💪'}
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white group-hover:text-emerald-400 transition-colors">${escapeHTML(group.name)}</h3>
+                            <div class="flex items-center gap-3 text-xs text-slate-400 mt-1 font-medium">
+                                <span>${groupExercises.length} ${groupExercises.length === 1 ? 'Exercise' : 'Exercises'}</span>
+                                <span class="text-slate-700">•</span>
+                                <span>${totalLogs} ${totalLogs === 1 ? 'Log' : 'Logs'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="event.stopPropagation(); confirmDeleteGroup('${group.id}')" title="Delete Group" class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                        <div class="p-1.5 text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all">
+                            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function openCreateGroupModal() {
+            document.getElementById('newGroupName').value = '';
+            document.getElementById('selectedGroupEmoji').value = EMOJI_OPTIONS[0];
+            
+            const picker = document.getElementById('emojiPicker');
+            picker.innerHTML = EMOJI_OPTIONS.map((emoji, idx) => `
+                <button type="button" onclick="selectGroupEmoji(this, '${emoji}')" class="emoji-btn h-10 rounded-xl border ${idx === 0 ? 'border-emerald-500 bg-emerald-500/15' : 'border-slate-800 bg-slate-950'} text-lg flex items-center justify-center hover:border-slate-600 transition-all">
+                    ${emoji}
+                </button>
+            `).join('');
+
+            openModal('createGroupModal');
+            setTimeout(() => document.getElementById('newGroupName').focus(), 50);
+        }
+
+        function selectGroupEmoji(btn, emoji) {
+            document.getElementById('selectedGroupEmoji').value = emoji;
+            document.querySelectorAll('.emoji-btn').forEach(b => {
+                b.classList.remove('border-emerald-500', 'bg-emerald-500/15');
+                b.classList.add('border-slate-800', 'bg-slate-950');
+            });
+            btn.classList.remove('border-slate-800', 'bg-slate-950');
+            btn.classList.add('border-emerald-500', 'bg-emerald-500/15');
+        }
+
+        function handleCreateGroup(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('newGroupName');
+            const name = nameInput.value.trim();
+            const icon = document.getElementById('selectedGroupEmoji').value;
+            if (!name) return;
+
+            appData.groups.push({
+                id: generateId('grp'),
+                name,
+                icon
+            });
+            saveData();
+            closeModal('createGroupModal');
+            renderGroupsView();
+            lucide.createIcons();
+            showToast(`Added "${name}" group`);
+        }
+
+        function confirmDeleteGroup(groupId) {
+            const group = appData.groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            openConfirmDialog(
+                `Delete "${group.name}"?`,
+                'This will permanently remove this muscle group along with all exercises and workout logs inside it.',
+                () => {
+                    const exIds = new Set(appData.exercises.filter(e => e.groupId === groupId).map(e => e.id));
+                    appData.logs = appData.logs.filter(l => !exIds.has(l.exerciseId));
+                    appData.exercises = appData.exercises.filter(e => e.groupId !== groupId);
+                    appData.groups = appData.groups.filter(g => g.id !== groupId);
+                    saveData();
+                    renderGroupsView();
+                    lucide.createIcons();
+                    showToast(`Deleted "${group.name}"`);
+                }
+            );
+        }
+
+        // ==========================================
+        // 5. VIEW 2: EXERCISES RENDER & CRUD
+        // ==========================================
+        function renderExercisesView() {
+            const group = appData.groups.find(g => g.id === state.selectedGroupId);
+            if (!group) return navigateTo('groups');
+
+            document.getElementById('groupBadgeIcon').textContent = group.icon || '💪';
+            document.getElementById('currentGroupTitle').textContent = group.name;
+
+            const exercises = appData.exercises.filter(e => e.groupId === group.id);
+            document.getElementById('currentGroupSubtitle').textContent = `${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'} tracked`;
+
+            const list = document.getElementById('exercisesList');
+            list.innerHTML = '';
+
+            if (exercises.length === 0) {
+                list.innerHTML = `
+                    <div class="card-surface rounded-2xl p-8 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-800/80 flex items-center justify-center mx-auto mb-3 text-slate-400">
+                            <i data-lucide="dumbbell" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-white">No Exercises in ${escapeHTML(group.name)}</h3>
+                        <p class="text-sm text-slate-400 mt-1 mb-4">Add exercises like Bench Press or Flyes to start tracking sets & weight.</p>
+                        <button onclick="openCreateExerciseModal()" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm">+ Add Exercise</button>
+                    </div>
+                `;
+                return;
+            }
+
+            exercises.forEach(ex => {
+                const exLogs = appData.logs.filter(l => l.exerciseId === ex.id);
+                const maxWeight = exLogs.length > 0 ? Math.max(...exLogs.map(l => Number(l.weight))) : 0;
+                
+                // Sort logs by date descending to find latest session
+                const sortedLogs = [...exLogs].sort((a, b) => b.date.localeCompare(a.date));
+                const latestLog = sortedLogs[0];
+
+                const item = document.createElement('div');
+                item.className = 'card-surface rounded-2xl p-4 sm:p-5 flex items-center justify-between cursor-pointer group transition-all hover:-translate-y-0.5';
+                item.onclick = () => navigateTo('logs', ex.id);
+
+                item.innerHTML = `
+                    <div class="space-y-1.5">
+                        <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-emerald-400 transition-colors">${escapeHTML(ex.name)}</h3>
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            ${maxWeight > 0 ? `
+                                <span class="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-300 font-mono font-semibold flex items-center gap-1">
+                                    <i data-lucide="trophy" class="w-3 h-3"></i> PR: ${maxWeight} ${appData.unit}
+                                </span>
+                            ` : `<span class="text-slate-500">No logs yet</span>`}
+                            ${latestLog ? `
+                                <span class="text-slate-400 font-mono">
+                                    Last: ${latestLog.weight}${appData.unit} (${latestLog.sets}×${latestLog.reps})
+                                </span>
+                            ` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="event.stopPropagation(); confirmDeleteExercise('${ex.id}')" title="Delete Exercise" class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                        <div class="px-3 py-1.5 rounded-xl bg-slate-800/80 group-hover:bg-emerald-500 group-hover:text-slate-950 text-slate-300 text-xs font-bold transition-colors flex items-center gap-1">
+                            <span>Log</span>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function openCreateExerciseModal() {
+            document.getElementById('newExerciseName').value = '';
+            openModal('createExerciseModal');
+            setTimeout(() => document.getElementById('newExerciseName').focus(), 50);
+        }
+
+        function handleCreateExercise(e) {
+            e.preventDefault();
+            const name = document.getElementById('newExerciseName').value.trim();
+            if (!name || !state.selectedGroupId) return;
+
+            const newEx = {
+                id: generateId('ex'),
+                groupId: state.selectedGroupId,
+                name
+            };
+            appData.exercises.push(newEx);
+            saveData();
+            closeModal('createExerciseModal');
+            renderExercisesView();
+            lucide.createIcons();
+            showToast(`Added "${name}"`);
+        }
+
+        function confirmDeleteExercise(exId) {
+            const ex = appData.exercises.find(e => e.id === exId);
+            if (!ex) return;
+
+            openConfirmDialog(
+                `Delete "${ex.name}"?`,
+                'All workout history and PR records for this exercise will be deleted.',
+                () => {
+                    appData.logs = appData.logs.filter(l => l.exerciseId !== exId);
+                    appData.exercises = appData.exercises.filter(e => e.id !== exId);
+                    saveData();
+                    renderExercisesView();
+                    lucide.createIcons();
+                    showToast(`Deleted "${ex.name}"`);
+                }
+            );
+        }
+
+        // ==========================================
+        // 6. VIEW 3: WORKOUT LOGGING, STATS & CHART
+        // ==========================================
+        function renderLogsView() {
+            const ex = appData.exercises.find(e => e.id === state.selectedExerciseId);
+            const group = appData.groups.find(g => g.id === state.selectedGroupId);
+            if (!ex || !group) return navigateTo('groups');
+
+            document.getElementById('exerciseGroupTag').textContent = group.name;
+            document.getElementById('currentExerciseTitle').textContent = ex.name;
+            updateUnitLabels();
+
+            // Get all logs for this exercise
+            const exLogs = appData.logs.filter(l => l.exerciseId === ex.id);
+
+            // Calculate Stats
+            const maxWeight = exLogs.length > 0 ? Math.max(...exLogs.map(l => Number(l.weight))) : 0;
+            const totalVolume = exLogs.reduce((sum, l) => sum + (Number(l.weight) * Number(l.sets) * Number(l.reps)), 0);
+
+            document.getElementById('statMaxWeight').textContent = maxWeight;
+            document.getElementById('statTotalVolume').textContent = totalVolume.toLocaleString();
+            document.getElementById('statTotalSessions').textContent = exLogs.length;
+            document.getElementById('historyCountLabel').textContent = `${exLogs.length} ${exLogs.length === 1 ? 'entry' : 'entries'}`;
+
+            // Render Chart (chronological order: oldest -> newest)
+            const chronologicalLogs = [...exLogs].sort((a, b) => a.date.localeCompare(b.date));
+            renderProgressChart(chronologicalLogs);
+
+            // Render History List (reverse chronological: newest -> oldest)
+            const reverseLogs = [...exLogs].sort((a, b) => b.date.localeCompare(a.date));
+            const historyList = document.getElementById('logsHistoryList');
+            historyList.innerHTML = '';
+
+            if (reverseLogs.length === 0) {
+                historyList.innerHTML = `
+                    <div class="card-surface rounded-2xl p-6 text-center">
+                        <p class="text-sm text-slate-400">No entries logged yet. Use the form above to record your first set!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            reverseLogs.forEach(log => {
+                const isPR = Number(log.weight) === maxWeight && maxWeight > 0;
+                const volume = Number(log.weight) * Number(log.sets) * Number(log.reps);
+
+                const row = document.createElement('div');
+                row.className = 'card-surface rounded-2xl p-4 flex items-center justify-between gap-3 transition-all';
+                row.innerHTML = `
+                    <div class="space-y-1 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs font-semibold text-slate-400 flex items-center gap-1">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-500"></i>
+                                ${formatDateReadable(log.date)}
+                            </span>
+                            ${isPR ? `
+                                <span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+                                    <i data-lucide="trophy" class="w-2.5 h-2.5"></i> PR
+                                </span>
+                            ` : ''}
+                        </div>
+                        <div class="flex items-baseline gap-2.5">
+                            <span class="font-mono text-lg sm:text-xl font-extrabold text-white">${log.weight} <span class="text-xs font-normal text-slate-400">${appData.unit}</span></span>
+                            <span class="text-slate-600">•</span>
+                            <span class="font-mono text-sm font-bold text-emerald-400">${log.sets} sets × ${log.reps} reps</span>
+                            <span class="hidden sm:inline text-xs text-slate-500 font-mono">(${volume.toLocaleString()} ${appData.unit} vol)</span>
+                        </div>
+                        ${log.notes ? `<p class="text-xs text-slate-400 italic truncate">"${escapeHTML(log.notes)}"</p>` : ''}
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="editWorkoutLog('${log.id}')" title="Edit Entry" class="p-2 rounded-lg text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="confirmDeleteLog('${log.id}')" title="Delete Entry" class="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                historyList.appendChild(row);
+            });
+        }
+
+        // SVG Progress Line Chart
+        function renderProgressChart(chronologicalLogs) {
+            const wrapper = document.getElementById('progressChartWrapper');
+            const trendBadge = document.getElementById('chartTrendBadge');
+
+            if (chronologicalLogs.length === 0) {
+                trendBadge.classList.add('hidden');
+                wrapper.innerHTML = `<p class="text-xs text-slate-500">Log at least one workout to visualize strength progression.</p>`;
+                return;
+            }
+
+            // Group by date taking max weight per day for clean progression curve
+            const dailyMap = new Map();
+            chronologicalLogs.forEach(log => {
+                const w = Number(log.weight);
+                if (!dailyMap.has(log.date) || w > dailyMap.get(log.date).weight) {
+                    dailyMap.set(log.date, { date: log.date, weight: w });
+                }
+            });
+            const points = Array.from(dailyMap.values());
+
+            // Calculate Delta Badge
+            if (points.length >= 2) {
+                const first = points[0].weight;
+                const last = points[points.length - 1].weight;
+                const diff = +(last - first).toFixed(1);
+                trendBadge.classList.remove('hidden');
+                if (diff >= 0) {
+                    trendBadge.textContent = `+${diff} ${appData.unit}`;
+                    trendBadge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+                } else {
+                    trendBadge.textContent = `${diff} ${appData.unit}`;
+                    trendBadge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20';
+                }
+            } else {
+                trendBadge.classList.add('hidden');
+            }
+
+            // SVG Coordinate Math
+            const width = 600;
+            const height = 160;
+            const padX = 36;
+            const padY = 26;
+
+            const weights = points.map(p => p.weight);
+            let minW = Math.min(...weights);
+            let maxW = Math.max(...weights);
+            if (minW === maxW) {
+                minW = Math.max(0, minW - 10);
+                maxW = maxW + 10;
+            } else {
+                const rangePad = (maxW - minW) * 0.15;
+                minW = Math.max(0, minW - rangePad);
+                maxW = maxW + rangePad;
+            }
+
+            const coords = points.map((pt, i) => {
+                const x = points.length === 1 
+                    ? width / 2 
+                    : padX + (i / (points.length - 1)) * (width - padX * 2);
+                const y = height - padY - ((pt.weight - minW) / (maxW - minW)) * (height - padY * 2);
+                return { x, y, ...pt };
+            });
+
+            const polylinePoints = coords.map(c => `${c.x},${c.y}`).join(' ');
+            const areaPoints = coords.length > 1
+                ? `${coords[0].x},${height - padY} ${polylinePoints} ${coords[coords.length - 1].x},${height - padY}`
+                : '';
+
+            wrapper.innerHTML = `
+                <svg viewBox="0 0 ${width} ${height}" class="w-full h-full overflow-visible">
+                    <defs>
+                        <linearGradient id="emeraldAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#10b981" stop-opacity="0.32" />
+                            <stop offset="100%" stop-color="#10b981" stop-opacity="0.0" />
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Horizontal Reference Grid Lines -->
+                    <line x1="${padX}" y1="${padY}" x2="${width - padX}" y2="${padY}" stroke="#1e293b" stroke-dasharray="4 4" />
+                    <line x1="${padX}" y1="${height / 2}" x2="${width - padX}" y2="${height / 2}" stroke="#1e293b" stroke-dasharray="4 4" />
+                    <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" stroke="#1e293b" />
+
+                    ${coords.length > 1 ? `
+                        <!-- Area Fill -->
+                        <polygon points="${areaPoints}" fill="url(#emeraldAreaGrad)" />
+                        <!-- Line Path -->
+                        <polyline fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polylinePoints}" />
+                    ` : ''}
+
+                    <!-- Data Points & Labels -->
+                    ${coords.map((c, idx) => {
+                        const shortDate = c.date.slice(5); // MM-DD
+                        const showLabel = coords.length <= 8 || idx === 0 || idx === coords.length - 1 || idx % Math.ceil(coords.length / 6) === 0;
+                        return `
+                            <g>
+                                <circle cx="${c.x}" cy="${c.y}" r="5" fill="#090d16" stroke="#10b981" stroke-width="2.5" />
+                                ${showLabel ? `
+                                    <text x="${c.x}" y="${c.y - 10}" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">${c.weight}</text>
+                                    <text x="${c.x}" y="${height - 6}" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="10">${shortDate}</text>
+                                ` : ''}
+                            </g>
+                        `;
+                    }).join('')}
+                </svg>
+            `;
+        }
+
+        // Form Controls & Submission
+        function stepInput(inputId, delta) {
+            const el = document.getElementById(inputId);
+            const current = parseInt(el.value, 10) || 0;
+            const min = parseInt(el.min, 10) || 1;
+            const max = parseInt(el.max, 10) || 999;
+            const next = Math.min(max, Math.max(min, current + delta));
+            el.value = next;
+        }
+
+        function resetLogForm() {
+            document.getElementById('editingLogId').value = '';
+            document.getElementById('logDate').value = new Date().toISOString().split('T')[0];
+            
+            // Pre-fill weight with user's most recent logged weight for convenience
+            const exLogs = appData.logs
+                .filter(l => l.exerciseId === state.selectedExerciseId)
+                .sort((a, b) => b.date.localeCompare(a.date));
+            
+            document.getElementById('logWeight').value = exLogs.length > 0 ? exLogs[0].weight : '';
+            document.getElementById('logSets').value = exLogs.length > 0 ? exLogs[0].sets : 3;
+            document.getElementById('logReps').value = exLogs.length > 0 ? exLogs[0].reps : 10;
+            document.getElementById('logNotes').value = '';
+
+            document.getElementById('logFormTitle').innerHTML = `<i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i><span>Log Workout Entry</span>`;
+            document.getElementById('submitLogBtnText').textContent = 'Save Workout Entry';
+            document.getElementById('cancelEditLogBtn').classList.add('hidden');
+        }
+
+        function handleLogSubmit(e) {
+            e.preventDefault();
+            const editingId = document.getElementById('editingLogId').value;
+            const date = document.getElementById('logDate').value;
+            const weight = parseFloat(document.getElementById('logWeight').value);
+            const sets = parseInt(document.getElementById('logSets').value, 10);
+            const reps = parseInt(document.getElementById('logReps').value, 10);
+            const notes = document.getElementById('logNotes').value.trim();
+
+            if (!date || isNaN(weight) || !sets || !reps) return;
+
+            if (editingId) {
+                const idx = appData.logs.findIndex(l => l.id === editingId);
+                if (idx !== -1) {
+                    appData.logs[idx] = { ...appData.logs[idx], date, weight, sets, reps, notes };
+                }
+                showToast('Workout entry updated');
+            } else {
+                appData.logs.push({
+                    id: generateId('log'),
+                    exerciseId: state.selectedExerciseId,
+                    date,
+                    weight,
+                    sets,
+                    reps,
+                    notes
+                });
+                showToast('Workout entry logged!');
+            }
+
+            saveData();
+            resetLogForm();
+            renderLogsView();
+            lucide.createIcons();
+        }
+
+        function editWorkoutLog(logId) {
+            const log = appData.logs.find(l => l.id === logId);
+            if (!log) return;
+
+            document.getElementById('editingLogId').value = log.id;
+            document.getElementById('logDate').value = log.date;
+            document.getElementById('logWeight').value = log.weight;
+            document.getElementById('logSets').value = log.sets;
+            document.getElementById('logReps').value = log.reps;
+            document.getElementById('logNotes').value = log.notes || '';
+
+            document.getElementById('logFormTitle').innerHTML = `<i data-lucide="pencil" class="w-4 h-4 text-indigo-400"></i><span>Edit Workout Entry</span>`;
+            document.getElementById('submitLogBtnText').textContent = 'Update Entry';
+            document.getElementById('cancelEditLogBtn').classList.remove('hidden');
+            lucide.createIcons();
+
+            document.getElementById('workoutLogForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function confirmDeleteLog(logId) {
+            openConfirmDialog(
+                'Delete Workout Entry?',
+                'This logged set will be removed from your history and stats.',
+                () => {
+                    appData.logs = appData.logs.filter(l => l.id !== logId);
+                    saveData();
+                    renderLogsView();
+                    lucide.createIcons();
+                    showToast('Entry deleted');
+                }
+            );
+        }
+
+        // ==========================================
+        // 7. BACKUP & RESTORE (JSON)
+        // ==========================================
+        function openBackupModal() {
+            openModal('backupModal');
+            lucide.createIcons();
+        }
+
+        function exportDataJSON() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStamp = new Date().toISOString().split('T')[0];
+            a.href = url;
+            a.download = `ironlog-backup-${dateStamp}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            closeModal('backupModal');
+            showToast('Backup exported');
+        }
+
+        function importDataJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed.groups) && Array.isArray(parsed.exercises) && Array.isArray(parsed.logs)) {
+                        appData = {
+                            unit: parsed.unit === 'lbs' ? 'lbs' : 'kg',
+                            groups: parsed.groups,
+                            exercises: parsed.exercises,
+                            logs: parsed.logs
+                        };
+                        saveData();
+                        updateUnitLabels();
+                        closeModal('backupModal');
+                        navigateTo('groups');
+                        showToast('Workout data restored!');
+                    } else {
+                        showToast('Invalid backup file format');
+                    }
+                } catch (err) {
+                    showToast('Error reading JSON file');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // ==========================================
+        // 8. MODAL, TOAST & SECURITY HELPERS
+        // ==========================================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function openConfirmDialog(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            const btn = document.getElementById('confirmExecuteBtn');
+            btn.onclick = () => {
+                closeModal('confirmDeleteModal');
+                onConfirm();
+            };
+            openModal('confirmDeleteModal');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2500);
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // Close modals on backdrop click
+        ['createGroupModal', 'createExerciseModal', 'confirmDeleteModal', 'backupModal'].forEach(modalId => {
+            document.getElementById(modalId).addEventListener('click', (e) => {
+                if (e.target.id === modalId) closeModal(modalId);
+            });
+        });
+
+        // ==========================================
+        // 9. BOOTSTRAP APP
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            updateUnitLabels();
+            navigateTo('groups');
+        });
+    </script>
+</body>
+</html>
